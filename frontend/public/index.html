@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parcel Rate Classifier · Zama FHEVM</title>
+    <style>
+      :root{
+        --ink:#0c0c0c; --paper:#fffef7; --muted:#3c3c3c;
+        --accent:#00b4d8; --accent2:#ff006e; --accent3:#f9c80e; --good:#2ecc71; --line:#111;
+      }
+      *{box-sizing:border-box;margin:0;padding:0}
+      html,body{height:100%}
+      body{font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; color:var(--ink); background:var(--paper)}
+
+      /* Neobrutal grid backdrop */
+      .gridbg{position:fixed;inset:0;pointer-events:none;z-index:-1; background:
+        linear-gradient(90deg, rgba(17,17,17,.04) 1px, transparent 1px) 0 0/28px 28px,
+        linear-gradient(rgba(17,17,17,.04) 1px, transparent 1px) 0 0/28px 28px;}
+
+      /* Layout: bold left sidebar + main */
+      .wrap{display:grid;grid-template-columns:280px 1fr;gap:20px;max-width:1200px;margin:20px auto;padding:0 18px}
+      @media (max-width:960px){.wrap{grid-template-columns:1fr}}
+
+      .side{position:sticky;top:20px;align-self:start;border:3px solid var(--line);background:#fff;border-radius:18px;box-shadow:8px 8px 0 #1113;padding:18px}
+      .brand{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+      .cube{width:36px;height:36px;border-radius:10px;border:3px solid var(--line);background:
+        conic-gradient(var(--accent),var(--accent2),var(--accent3),var(--accent)); box-shadow:4px 4px 0 #1113}
+      .title{font-weight:900;font-size:20px;letter-spacing:.3px}
+      .sub{font-size:12px;color:var(--muted);font-weight:800}
+
+      .pill{display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border:3px solid var(--line);border-radius:999px;background:#fff;font-weight:900}
+      .stack{display:grid;gap:12px}
+      .btn{appearance:none;border:3px solid var(--line);background:var(--accent);color:#001018;font-weight:900;padding:12px 14px;border-radius:12px;cursor:pointer;box-shadow:6px 6px 0 #1113;transition:transform .1s ease}
+      .btn:hover{transform:translate(-2px,-2px)}
+      .btn:disabled{opacity:.6;filter:saturate(.6);cursor:not-allowed}
+
+      .main{display:grid;gap:20px}
+      .panel{border:3px solid var(--line);background:#fff;border-radius:22px;box-shadow:10px 10px 0 #1113;padding:18px}
+      .panel h2{font-size:18px;font-weight:900;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+      .blt{width:14px;height:14px;border:3px solid var(--line);border-radius:4px;background:var(--accent2)}
+
+      .status{margin:10px 0 14px;padding:12px;border:3px dashed var(--line);border-radius:14px;background:#fffef0;font-weight:900;color:#333}
+
+      /* Form */
+      .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      @media (max-width:680px){.grid2{grid-template-columns:1fr}}
+      label{display:block;font-size:12px;color:#222;font-weight:900;margin:0 0 6px 2px}
+      input[type="number"], input[type="text"], input[type="range"]{width:100%;padding:14px;border:3px solid var(--line);border-radius:12px;background:#fff;font-weight:800;color:#111}
+      input[type="range"]{appearance:none;height:14px;border-radius:12px;background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent3))}
+      input[type="range"]::-webkit-slider-thumb{appearance:none;width:24px;height:24px;border-radius:8px;border:3px solid var(--line);background:#fff;box-shadow:4px 4px 0 #1113}
+
+      .act{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+      .btn.secondary{background:var(--accent2);color:#fff}
+
+      .result{margin-top:12px;padding:16px;border:3px solid var(--line);border-radius:14px;background:#fff;display:none}
+      .tag{display:inline-flex;align-items:center;gap:10px;padding:10px 14px;border-radius:999px;border:3px solid var(--line);font-weight:900}
+      .s{background:#e9fff4}
+      .m{background:#fff8e2}
+      .l{background:#ffe9ee}
+      .xl{background:#eef0ff}
+      .hint{font-size:12px;color:#444;margin-top:6px;font-weight:800}
+
+      .list{display:grid;gap:6px;margin-top:8px}
+      .row{display:flex;justify-content:space-between;font-weight:900}
+    </style>
+  </head>
+  <body>
+    <div class="gridbg"></div>
+
+    <div class="wrap">
+      <!-- Sidebar -->
+      <aside class="side">
+        <div class="brand">
+          <div class="cube"></div>
+          <div>
+            <div class="title">Parcel Rate Classifier</div>
+            <div class="sub">ZAMA · FHEVM · Sepolia</div>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="pill">Network: <b>Sepolia</b></div>
+          <button id="connect" class="btn">Connect Wallet</button>
+        </div>
+      </aside>
+
+      <!-- Main content -->
+      <main class="main">
+        <section class="panel">
+          <h2><span class="blt"></span> Classify Encrypted Weight</h2>
+          <div id="status" class="status">Waiting for connection…</div>
+
+          <div class="grid2">
+            <div>
+              <label>Weight (kg) · integer 0–255</label>
+              <input id="weightNum" type="number" min="0" max="255" step="1" placeholder="e.g., 16" disabled />
+              <div class="hint">Typed locally → encrypted in browser → sent onchain as ciphertext handle.</div>
+            </div>
+            <div>
+              <label>Quick adjust</label>
+              <input id="weightRange" type="range" min="0" max="120" value="16" disabled />
+              <div class="hint"><span id="rangeEcho" class="pill" style="margin-top:8px;display:inline-flex">16 kg</span></div>
+            </div>
+          </div>
+
+          <div class="act" style="margin-top:10px">
+            <button id="btnClassify" class="btn secondary" disabled>Classify</button>
+          </div>
+
+          <div id="result" class="result">
+            <div style="font-weight:900">Tariff category</div>
+            <div style="margin-top:8px" id="tagWrap"></div>
+            <div class="hint" id="handleEcho" style="margin-top:8px"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2><span class="blt" style="background:var(--accent)"></span> About</h2>
+          <div class="hint">This dapp keeps your <b>weight</b> private with Fully Homomorphic Encryption (FHE). The contract receives encrypted input and publishes only the <b>category</b> (S / M / L / XL).</div>
+          <div class="list">
+            <div class="row"><span>S</span><span>&lt; 5 kg</span></div>
+            <div class="row"><span>M</span><span>5–19 kg</span></div>
+            <div class="row"><span>L</span><span>20–49 kg</span></div>
+            <div class="row"><span>XL</span><span>≥ 50 kg</span></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Zama Relayer SDK (official) -->
+    <script type="module" crossorigin src="https://cdn.zama.ai/relayer-sdk-js/0.1.2/relayer-sdk-js.js"></script>
+    <!-- ethers v6 -->
+    <script type="module" crossorigin src="https://cdn.jsdelivr.net/npm/ethers@6.15.0/+esm"></script>
+
+    <script type="module">
+      import { BrowserProvider, Contract } from "https://cdn.jsdelivr.net/npm/ethers@6.15.0/+esm";
+      import { initSDK, createInstance, SepoliaConfig } from "https://cdn.zama.ai/relayer-sdk-js/0.1.2/relayer-sdk-js.js";
+
+      // ---------- DOM helpers (logic unchanged) ----------
+      const $ = (id) => document.getElementById(id);
+      const connectBtn   = $("connect");
+      const statusEl     = $("status");
+      const weightNum    = $("weightNum");
+      const weightRange  = $("weightRange");
+      const rangeEcho    = $("rangeEcho");
+      const classifyBtn  = $("btnClassify");
+      const resultBox    = $("result");
+      const tagWrap      = $("tagWrap");
+      const handleEcho   = $("handleEcho");
+
+      const CONTRACT_ADDRESS = "0xB0f017F047fAdDDa8340c6a229f0f01f51Db417E"; // deployed
+      const KMS_ADDRESS      = "0x1364cBBf2cDF5032C47d8226a6f6FBD2AFCDacAC"; // Sepolia KMS
+      const RELAYER_URL      = "https://relayer.testnet.zama.cloud";
+      const GATEWAY_URL      = "https://gateway.sepolia.zama.ai/";
+
+      const abi = [
+        { inputs:[ { name:"weightExt", type:"bytes32" }, { name:"proof", type:"bytes" } ], name:"classifyWeight", outputs:[ { name:"categoryCt", type:"bytes32" } ], stateMutability:"nonpayable", type:"function" },
+        { anonymous:false, inputs:[ { indexed:true, name:"sender", type:"address" }, { indexed:false, name:"categoryHandle", type:"bytes32" } ], name:"ParcelClassified", type:"event" }
+      ];
+
+      let provider, signer, user, relayer, contract;
+      const setStatus = (t)=> statusEl.textContent = t;
+      const setLoading = (b, on)=> b.classList.toggle("loading", !!on);
+      function reflectRange(){ rangeEcho.textContent = `${weightRange.value} kg`; if(!weightNum.disabled) weightNum.value = weightRange.value; }
+      weightRange.addEventListener("input", reflectRange);
+
+      // network guard
+      const SEPOLIA_HEX = "0xaa36a7"; const SEPOLIA_BIG = 11155111n;
+      async function ensureSepolia(){
+        const cid = await window.ethereum.request({ method:"eth_chainId" });
+        if (BigInt(cid) !== SEPOLIA_BIG){
+          try{ await window.ethereum.request({ method:"wallet_switchEthereumChain", params:[{ chainId: SEPOLIA_HEX }] }); }
+          catch(e){ if(e?.code === 4902){ await window.ethereum.request({ method:"wallet_addEthereumChain", params:[{ chainId: SEPOLIA_HEX, chainName:"Sepolia", nativeCurrency:{ name:"SepoliaETH", symbol:"SEP", decimals:18 }, rpcUrls:["https://rpc.sepolia.org"], blockExplorerUrls:["https://sepolia.etherscan.io"] }] }); } else { throw e; } }
+        }
+      }
+      if (window.ethereum?.on){ window.ethereum.on("chainChanged", ()=>window.location.reload()); window.ethereum.on("accountsChanged", ()=>window.location.reload()); }
+
+      connectBtn.addEventListener("click", async ()=>{
+        setLoading(connectBtn, true);
+        try{
+          if(!window.ethereum) throw new Error("MetaMask not found");
+          await ensureSepolia();
+          provider = new BrowserProvider(window.ethereum);
+          await provider.send("eth_requestAccounts", []);
+          signer = await provider.getSigner();
+          user   = await signer.getAddress();
+          const net = await provider.getNetwork();
+          if(net.chainId !== SEPOLIA_BIG) throw new Error("Please switch to Sepolia network");
+          setStatus(`Connected: ${user.slice(0,6)}…${user.slice(-4)}`);
+          connectBtn.textContent = `Connected: ${user.slice(0,6)}…${user.slice(-4)}`; connectBtn.disabled = true;
+          [weightNum, weightRange, classifyBtn].forEach(el => el.disabled = false); reflectRange();
+
+          await initSDK();
+          const relayerCfg = { ...SepoliaConfig, relayerUrl: RELAYER_URL, gatewayUrl: GATEWAY_URL, network: window.ethereum, debug: true };
+          // Silent health probe (only console)
+          try { const ok = await fetch(`${RELAYER_URL}/v1/health`, { mode: "cors" }); if (!ok.ok) console.warn("Relayer health:", ok.status); } catch (err) { console.warn("Relayer health check failed (ignored)", err?.message); }
+          relayer = await createInstance(relayerCfg);
+          contract = new Contract(CONTRACT_ADDRESS, abi, signer);
+
+          contract.on("ParcelClassified", (sender)=>{ if(String(sender).toLowerCase() === user.toLowerCase()){ setStatus("Encrypted category received onchain ✔"); }});
+        }catch(e){ setStatus(`❌ ${e.message}`); console.error(e); }
+        finally{ setLoading(connectBtn, false); }
+      });
+
+      classifyBtn.addEventListener("click", async ()=>{
+        try{
+          if(!signer || !relayer || !contract) throw new Error("Connect wallet first");
+          const w = Number(weightNum.value || weightRange.value);
+          if(!Number.isInteger(w) || w < 0 || w > 255) throw new Error("Weight must be an integer 0..255");
+          classifyBtn.disabled = true; setLoading(classifyBtn, true); resultBox.style.display = "none"; setStatus("Encrypting weight → sending tx…");
+
+          const buf = relayer.createEncryptedInput(CONTRACT_ADDRESS, user); buf.add8(w);
+          const { handles, inputProof } = await buf.encrypt();
+          const tx = await contract.classifyWeight(handles[0], inputProof, { gasLimit: 1_000_000 });
+          await tx.wait(); setStatus("Tx confirmed. Fetching result handle…");
+
+          let h; const rcpt = await provider.getTransactionReceipt(tx.hash);
+          for(const lg of rcpt.logs){ try{ const p = contract.interface.parseLog(lg); if(p?.name === "ParcelClassified"){ h = p.args.categoryHandle; break; } }catch{} }
+          if(!h) throw new Error("Result handle not found in logs");
+
+          let v = await tryPublicDecrypt([h]); if (v === undefined) v = await tryUserDecrypt(h); if (v === undefined) throw new Error("Decryption failed");
+          renderCategory(v, h); setStatus("✅ Done");
+        }catch(e){ setStatus(`❌ ${e.message}`); console.error(e); }
+        finally{ classifyBtn.disabled = false; setLoading(classifyBtn, false); }
+      });
+
+      async function tryPublicDecrypt(handles){ try{ const out = await relayer.publicDecrypt(handles); let v = Array.isArray(out) ? out[0] : (out[handles[0]] ?? out[String(handles[0])]); if (typeof v === "bigint") v = Number(v); if (typeof v === "number") return v; }catch{} return undefined; }
+      async function tryUserDecrypt(handle){ try{ const kp = await relayer.generateKeypair(); const startTs = Math.floor(Date.now()/1000).toString(); const days = "7"; const eip712 = relayer.createEIP712(kp.publicKey, [CONTRACT_ADDRESS], startTs, days); const sig = await signer.signTypedData(eip712.domain, { UserDecryptRequestVerification: eip712.types.UserDecryptRequestVerification }, eip712.message); const out = await relayer.userDecrypt([{ handle, contractAddress: CONTRACT_ADDRESS }], kp.privateKey, kp.publicKey, sig.replace("0x",""), [CONTRACT_ADDRESS], user, startTs, days); let v = out[handle] ?? out[String(handle)]; if (typeof v === "bigint") v = Number(v); if (typeof v === "number") return v; }catch(e){ console.warn("userDecrypt failed:", e?.message); } return undefined; }
+
+      function renderCategory(val, handle){ const map = [ { key:"S", cls:"s", description:"under 5 kg" }, { key:"M", cls:"m", description:"5–19 kg" }, { key:"L", cls:"l", description:"20–49 kg" }, { key:"XL", cls:"xl", description:"50+ kg" } ]; const it = map[val] || { key:"?", cls:"", description:"Unknown" }; tagWrap.innerHTML = `<span class="tag ${it.cls}">${it.key} · ${it.description}</span>`; handleEcho.textContent = `handle: ${handle}`; resultBox.style.display = "block"; }
+
+      weightNum.value = "16"; reflectRange();
+    </script>
+  </body>
+</html>
